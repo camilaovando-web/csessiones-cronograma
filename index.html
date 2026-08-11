@@ -1,15 +1,513 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>C-Sessiones — Cronograma Estratégico</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C-Sessiones · Cronograma Estratégico</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            crtic: { red: '#C8102E', black: '#0D0D0D', gray: '#2D2D2D', mid: '#666666', light: '#F5F5F5' }
+          },
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background:#F5F5F5; }
+    .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .scrollbar-thin { scrollbar-width:thin; scrollbar-color:#C8102E #f5f5f5; }
+    .scrollbar-thin::-webkit-scrollbar { width:4px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background:#C8102E; border-radius:2px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo } = React;
+
+// ─── DATOS ────────────────────────────────────────────────────────────────────
+const FASES = {
+  F1: { label:'F1 · Preparación interna',       dot:'#475569', dates:'11–17 ago', tw:'bg-slate-600'   },
+  F2: { label:'F2 · Apertura de venta',          dot:'#7C3AED', dates:'18–24 ago', tw:'bg-violet-600'  },
+  F3: { label:'F3 · Convocatoria C-Level',       dot:'#C8102E', dates:'11 ago–5 oct', tw:'bg-red-700'  },
+  F4: { label:'F4 · Posicionamiento ecosistema', dot:'#1D4ED8', dates:'25 ago–14 sep', tw:'bg-blue-700'},
+  F5: { label:'F5 · Prensa y autoridad',         dot:'#047857', dates:'ago–sep', tw:'bg-emerald-700'   },
+  F6: { label:'F6 · Aceleración',                dot:'#EA580C', dates:'15 sep–3 oct', tw:'bg-orange-600'},
+  F7: { label:'F7 · Últimos días',               dot:'#BE123C', dates:'4–7 oct', tw:'bg-rose-700'      },
+  F8: { label:'F8 · C-Sessiones',                dot:'#0D0D0D', dates:'8–9 oct', tw:'bg-gray-900'      },
+  P27:{ label:'Pipeline 2027',                   dot:'#9CA3AF', dates:'paralelo', tw:'bg-gray-400'     },
+};
+
+const PUBLICOS = {
+  CLevel:       { label:'C-Level',       bg:'bg-red-100',     text:'text-red-800',     dot:'#C8102E' },
+  Ecosistema:   { label:'Ecosistema',    bg:'bg-blue-100',    text:'text-blue-800',    dot:'#1D4ED8' },
+  Prensa:       { label:'Prensa',        bg:'bg-emerald-100', text:'text-emerald-800', dot:'#047857' },
+  Sponsors2027: { label:'Sponsors 2027', bg:'bg-gray-100',    text:'text-gray-600',    dot:'#9CA3AF' },
+  Interno:      { label:'Interno',       bg:'bg-amber-100',   text:'text-amber-800',   dot:'#D97706' },
+  Ogawa:        { label:'Ogawa',         bg:'bg-purple-100',  text:'text-purple-800',  dot:'#7C3AED' },
+  Todos:        { label:'Todos',         bg:'bg-slate-100',   text:'text-slate-700',   dot:'#475569' },
+};
+
+const ESTADOS = {
+  pendiente:     { label:'Pendiente',     bg:'bg-gray-100',    text:'text-gray-600'    },
+  en_produccion: { label:'En producción', bg:'bg-blue-100',    text:'text-blue-700'    },
+  en_aprobacion: { label:'En aprobación', bg:'bg-yellow-100',  text:'text-yellow-700'  },
+  aprobado:      { label:'Aprobado',      bg:'bg-green-100',   text:'text-green-700'   },
+  publicado:     { label:'Publicado',     bg:'bg-emerald-100', text:'text-emerald-800' },
+  completado:    { label:'Completado',    bg:'bg-slate-200',   text:'text-slate-700'   },
+};
+
+const SEMANAS = [
+  { id:'s1', label:'Sem 1', dates:'11–17 ago',    start:'2026-08-11', end:'2026-08-17' },
+  { id:'s2', label:'Sem 2', dates:'18–24 ago',    start:'2026-08-18', end:'2026-08-24' },
+  { id:'s3', label:'Sem 3', dates:'25–31 ago',    start:'2026-08-25', end:'2026-08-31' },
+  { id:'s4', label:'Sem 4', dates:'1–7 sep',      start:'2026-09-01', end:'2026-09-07' },
+  { id:'s5', label:'Sem 5', dates:'8–14 sep',     start:'2026-09-08', end:'2026-09-14' },
+  { id:'s6', label:'Sem 6', dates:'15–21 sep',    start:'2026-09-15', end:'2026-09-21' },
+  { id:'s7', label:'Sem 7', dates:'22–28 sep',    start:'2026-09-22', end:'2026-09-28' },
+  { id:'s8', label:'Sem 8', dates:'29 sep–5 oct', start:'2026-09-29', end:'2026-10-05' },
+  { id:'s9', label:'Sem 9', dates:'6–9 oct',      start:'2026-10-06', end:'2026-10-09' },
+];
+
+const ACCIONES = [
+  { id:'f1-01', fecha_inicio:'2026-08-11', fecha_fin:'2026-08-12', fase:'F1', publico:['Interno','CLevel'], objetivo:'Convocar al Directorio y socios a reunión de mapeo C-Level', accion:'Producir flyer interno de convocatoria a reunión de Directorio y socios', pieza:'Flyer interno convocatoria reunión Directorio', canal:['WhatsApp','Email'], cta:'Confirmar asistencia a reunión', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Primera pieza a producir. NO es comunicación pública.' },
+  { id:'f1-02', fecha_inicio:'2026-08-12', fecha_fin:'2026-08-13', fase:'F1', publico:['Interno'], objetivo:'Agendar y convocar reunión interna de mapeo', accion:'Enviar convocatoria a reunión interna Directorio + socios estratégicos', pieza:'Invitación digital / agenda reunión', canal:['Email','WhatsApp'], cta:'Confirmar asistencia', responsable:['DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'reunion', notas:'La reunión debe realizarse durante la semana del 11–17 ago.' },
+  { id:'f1-03', fecha_inicio:'2026-08-13', fecha_fin:'2026-08-14', fase:'F1', publico:['Interno'], objetivo:'Preparar material para reunión de mapeo', accion:'Producir presentación interna: propuesta de valor C-Level, planilla de mapeo, argumentario', pieza:'Presentación interna reunión C-Level', canal:['Reunión presencial'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Incluye planilla de mapeo: nombre / empresa / relación / responsable / canal / estado.' },
+  { id:'f1-04', fecha_inicio:'2026-08-13', fecha_fin:'2026-08-17', fase:'F1', publico:['Ogawa'], objetivo:'Asegurar contenidos de Ogawa con tiempo suficiente', accion:'Enviar solicitud formal de contenidos a Ogawa: video masterclass, video invitación, frases Art Thinking, foto oficial, bio', pieza:'Brief formal solicitud contenidos Ogawa', canal:['Email (Ars Electronica)'], cta:'—', responsable:['DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_externa', notas:'URGENTE. Sin estos contenidos no hay piezas de venta C-Level. Foto oficial: fecha límite 17/08.' },
+  { id:'f1-05', fecha_inicio:'2026-08-14', fecha_fin:'2026-08-16', fase:'F1', publico:['Ecosistema','CLevel'], objetivo:'Preparar key visual para lanzamiento público', accion:'Producir key visual y flyer C-Studio para lanzamiento', pieza:'Key visual C-Sessiones / Flyer C-Studio', canal:['Diseño'], cta:'—', responsable:['Coordinación Marketing','Diseño'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Debe estar aprobado antes del 17/08.' },
+  { id:'f1-06', fecha_inicio:'2026-08-14', fecha_fin:'2026-08-17', fase:'F1', publico:['CLevel'], objetivo:'Armar a convocantes con piezas y argumentos', accion:'Producir invitación C-Level para WhatsApp + argumentario de contacto uno a uno', pieza:'Invitación C-Level WhatsApp + Argumentario', canal:['WhatsApp','Uso interno'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'El argumentario cubre: qué es C-Sessiones, quién es Ogawa, qué es Art Thinking, por qué asistir, precio.' },
+  { id:'f1-07', fecha_inicio:'2026-08-17', fecha_fin:'2026-08-17', fase:'F1', publico:['Interno'], objetivo:'Mapear base de contactos C-Level y asignar responsables', accion:'REUNIÓN DIRECTORIO: mapear contactos C-Level, asignar responsables, definir estrategia por contacto', pieza:'Planilla de mapeo completada', canal:['Reunión presencial / videollamada'], cta:'—', responsable:['DE CRTIC','Directorio'], estado:'pendiente', es_hito:true, tipo:'reunion', notas:'HITO PRINCIPAL F1. Sin esta reunión no hay convocatoria C-Level estructurada.' },
+  { id:'f1-08', fecha_inicio:'2026-08-15', fecha_fin:'2026-08-17', fase:'F1', publico:['Prensa'], objetivo:'Preparar press release y press kit para distribución', accion:'Producir press release + press kit: foto Ogawa, bio, logos, textos', pieza:'Press release + Press kit', canal:['Email a medios'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Foto oficial de Ogawa es indispensable para el press kit. Límite: 17/08.' },
+  { id:'ogawa-04', fecha_inicio:'2026-08-13', fecha_fin:'2026-08-17', fase:'F1', publico:['Ogawa'], objetivo:'Recibir foto oficial en alta resolución — imprescindible para prensa', accion:'Solicitar y recibir foto oficial Ogawa en alta resolución (mínimo 2 opciones)', pieza:'Foto oficial Ogawa (alta resolución)', canal:['Email (Ars Electronica)'], cta:'—', responsable:['DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_externa', notas:'URGENTE. Límite: 17/08. Sin ella no hay press kit ni cobertura editorial de calidad.' },
+  { id:'ogawa-03', fecha_inicio:'2026-08-13', fecha_fin:'2026-08-22', fase:'F1', publico:['Ogawa'], objetivo:'Recibir citas y frases para contenido de RRSS mientras llega el video', accion:'Solicitar citas/frases de Ogawa sobre Art Thinking para uso en RRSS', pieza:'Citas Ogawa — Art Thinking / innovación', canal:['Email (Ars Electronica)'], cta:'—', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'gestion_externa', notas:'Pueden ser extractos de entrevistas existentes con autorización.' },
+  { id:'ogawa-01', fecha_inicio:'2026-08-13', fecha_fin:'2026-08-31', fase:'F1', publico:['Ogawa'], objetivo:'Recibir video masterclass — principal activo de conversión C-Level', accion:'Solicitar y recibir Video 1 Ogawa: qué es Art Thinking, por qué importa, qué aprenderán en C-Board', pieza:'Video Ogawa — presentación masterclass', canal:['Email (Ars Electronica)'], cta:'—', responsable:['DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_externa', notas:'Sin este video no hay argumento principal de venta C-Board. Límite recepción: 31/08.' },
+  { id:'ogawa-02', fecha_inicio:'2026-08-13', fecha_fin:'2026-09-07', fase:'F1', publico:['Ogawa'], objetivo:'Recibir video invitación general para ecosistema', accion:'Solicitar y recibir Video 2 Ogawa: invitación a C-Sessiones (60–90 seg)', pieza:'Video Ogawa — invitación general', canal:['Email (Ars Electronica)'], cta:'—', responsable:['DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'gestion_externa', notas:'Límite recepción: 07/09.' },
+  { id:'f2-01', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-18', fase:'F2', publico:['Ecosistema','CLevel'], objetivo:'Lanzar oficialmente la venta de entradas', accion:'APERTURA DE VENTA: activar plataforma de tickets C-Board ($40.000) y C-Studio ($20.000)', pieza:'—', canal:['Plataforma de venta de entradas'], cta:'—', responsable:['DE CRTIC','Coordinación Marketing'], estado:'pendiente', es_hito:true, tipo:'logistica', notas:'HITO PRINCIPAL F2. La primera entrevista de Ogawa NO puede publicarse antes de este hito.' },
+  { id:'f2-02', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-18', fase:'F2', publico:['Ecosistema'], objetivo:'Activar primer impulso de venta al ecosistema', accion:'Envío mailing de lanzamiento: qué es C-Sessiones, quién es Ogawa, cómo comprar', pieza:'Mailing lanzamiento ecosistema', canal:['Email marketing'], cta:'Comprar entrada C-Studio', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'envio_mailing', notas:'Enviar el mismo día de apertura de venta o máximo 24h después.' },
+  { id:'f2-03', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-20', fase:'F2', publico:['Ecosistema'], objetivo:'Publicar lanzamiento en redes sociales', accion:'Publicar key visual en Instagram y LinkedIn con mensaje de lanzamiento', pieza:'Posts RRSS lanzamiento (key visual + copy)', canal:['Instagram','LinkedIn'], cta:'Comprar entrada / link en bio', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'' },
+  { id:'f2-04', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-21', fase:'F2', publico:['CLevel'], objetivo:'Iniciar contacto relacional con primera tanda de C-Levels', accion:'Primer contacto C-Level: mensaje WhatsApp personalizado o llamada directa según asignación de reunión', pieza:'Invitación C-Level WhatsApp + Argumentario', canal:['WhatsApp','Teléfono'], cta:'Agendar reunión o confirmar interés', responsable:['Directorio','DE CRTIC','Socios estratégicos'], estado:'pendiente', es_hito:true, tipo:'contacto_directo', notas:'Inicio formal del proceso de convocatoria C-Level. Cada convocante tiene contactos asignados.' },
+  { id:'f2-05', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-19', fase:'F2', publico:['Prensa'], objetivo:'Distribuir press release y activar cobertura de lanzamiento', accion:'Distribución de press release a medios seleccionados + inicio gestión primera entrevista Ogawa', pieza:'Press release + Press kit', canal:['Email a periodistas'], cta:'—', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'gestion_prensa', notas:'Distribuir el día de apertura de venta o máximo 24h después.' },
+  { id:'f2-06', fecha_inicio:'2026-08-18', fecha_fin:'2026-08-24', fase:'F2', publico:['Prensa'], objetivo:'Primera entrevista de Ogawa vinculada a apertura de venta', accion:'Primera entrevista Ogawa publicada en medio de tecnología / innovación / negocios', pieza:'Entrevista editorial Ogawa (primera)', canal:['Medio de comunicación seleccionado'], cta:'Vínculo a compra de entradas', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_prensa', notas:'HITO DE PRENSA. Nunca antes de la apertura de venta. Coordinar con Ogawa con al menos 2 semanas de antelación.' },
+  { id:'f3-01', fecha_inicio:'2026-08-21', fecha_fin:'2026-09-05', fase:'F3', publico:['CLevel'], objetivo:'Mailing personalizado a C-Levels que no respondieron primer contacto', accion:'Mailing personalizado C-Level con propuesta de valor, contexto Ogawa y CTA claro', pieza:'Mailing personalizado C-Level', canal:['Email personal'], cta:'Confirmar asistencia o agendar llamada', responsable:['Coordinación Marketing','Directorio'], estado:'pendiente', es_hito:false, tipo:'envio_mailing', notas:'No enviar en masivo. Personalizar por contacto.' },
+  { id:'f3-02', fecha_inicio:'2026-08-21', fecha_fin:'2026-08-24', fase:'F3', publico:['CLevel'], objetivo:'Material de profundidad sobre C-Board para interesados', accion:'Distribuir material específico C-Board: qué incluye, masterclass Ogawa, precio, formato', pieza:'Material específico C-Board', canal:['WhatsApp','Email'], cta:'Confirmar asistencia C-Board', responsable:['Coordinación Marketing','Directorio'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Para quienes respondieron positivamente y piden más información.' },
+  { id:'f4-01', fecha_inicio:'2026-08-25', fecha_fin:'2026-08-31', fase:'F4', publico:['Ecosistema'], objetivo:'Explicar qué hace diferente a C-Sessiones: el domo, la escala, la experiencia', accion:'Publicar contenido explicativo sobre el domo y el formato inmersivo', pieza:'Post RRSS — descripción del domo', canal:['Instagram','LinkedIn'], cta:'Descubrir más / Comprar entrada', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'Requiere imágenes del domo en Metropolitan Santiago.' },
+  { id:'f4-02', fecha_inicio:'2026-08-25', fecha_fin:'2026-09-07', fase:'F4', publico:['Ecosistema'], objetivo:'Construir interés en Art Thinking y Ogawa como argumento de valor para C-Studio', accion:'Publicar serie de contenido semanal: Art Thinking, Ogawa, Ars Electronica Futurelab', pieza:'Serie posts RRSS — Art Thinking / Ogawa', canal:['Instagram','LinkedIn'], cta:'Comprar entrada C-Studio', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'Puede iniciarse con material ya publicado por Ars Electronica.' },
+  { id:'f4-03', fecha_inicio:'2026-09-01', fecha_fin:'2026-09-03', fase:'F4', publico:['Ecosistema'], objetivo:'Mailing de recordatorio al ecosistema', accion:'Enviar mailing recordatorio: refuerzo de valor C-Studio, qué incluye, qué se aprende', pieza:'Mailing recordatorio ecosistema', canal:['Email marketing'], cta:'Comprar entrada C-Studio', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'envio_mailing', notas:'' },
+  { id:'f4-04', fecha_inicio:'2026-09-01', fecha_fin:'2026-09-07', fase:'F4', publico:['Ecosistema'], objetivo:'Instalar Inside Valdivia como hito propio del evento', accion:'Publicar contenido sobre Inside Valdivia: qué es, quiénes lo crearon, por qué importa', pieza:'Serie posts RRSS — Inside Valdivia', canal:['Instagram','LinkedIn'], cta:'Comprar entrada para asistir al estreno', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'Requiere material del proyecto Inside Valdivia disponible.' },
+  { id:'f4-05', fecha_inicio:'2026-09-08', fecha_fin:'2026-09-14', fase:'F4', publico:['Ecosistema'], objetivo:'Construir autoridad de Ogawa con contexto internacional', accion:'Publicar contenido sobre Ars Electronica, Futurelab y rol global de Ogawa', pieza:'Posts RRSS autoridad Ogawa / Ars Electronica', canal:['Instagram','LinkedIn'], cta:'Comprar entrada / Ampliar información', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'' },
+  { id:'f5-01', fecha_inicio:'2026-08-28', fecha_fin:'2026-09-04', fase:'F5', publico:['Prensa'], objetivo:'Instalar Inside Valdivia en medios culturales', accion:'Gestionar entrevista conjunta Paolo Bortolameolli + Isidora Cabezón sobre Inside Valdivia', pieza:'Material apoyo entrevista Bortolameolli + Cabezón', canal:['Medio seleccionado (cultura/música)'], cta:'—', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_prensa', notas:'Pitch al medio debe prepararse la semana del 24 ago.' },
+  { id:'f5-02', fecha_inicio:'2026-09-01', fecha_fin:'2026-09-07', fase:'F5', publico:['Prensa'], objetivo:'Ampliar cobertura editorial con pitch personalizado', accion:'Enviar pitch editorial a medios de tecnología, innovación y cultura', pieza:'Pitch editorial personalizado + press kit', canal:['Email a periodistas seleccionados'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'gestion_prensa', notas:'Personalizar por medio y periodista.' },
+  { id:'f5-03', fecha_inicio:'2026-09-08', fecha_fin:'2026-09-14', fase:'F5', publico:['Prensa','Ecosistema'], objetivo:'Amplificar coberturas obtenidas como prueba social', accion:'Monitorear publicaciones. Amplificar coberturas editoriales en RRSS de CRTIC.', pieza:'Reposts / stories de cobertura publicada', canal:['Instagram','LinkedIn'], cta:'Comprar entrada / Leer nota', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'La cobertura editorial amplificada funciona como prueba social para el ecosistema.' },
+  { id:'f5-04', fecha_inicio:'2026-09-22', fecha_fin:'2026-09-30', fase:'F5', publico:['Prensa'], objetivo:'Segunda cobertura Ogawa para reforzar autoridad en fase de aceleración', accion:'Publicar segunda entrevista de Ogawa con ángulo diferente al primero', pieza:'Segunda entrevista editorial Ogawa', canal:['Medio de comunicación seleccionado'], cta:'Vínculo a entradas cuando corresponda', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:true, tipo:'gestion_prensa', notas:'Ángulo nuevo: Ogawa sobre Chile, escena tecnocreativa, lo que espera de C-Sessiones.' },
+  { id:'f3-03', fecha_inicio:'2026-09-08', fecha_fin:'2026-09-14', fase:'F3', publico:['CLevel'], objetivo:'Segunda ronda de contacto C-Level con quienes no respondieron', accion:'Seguimiento a C-Levels que recibieron primer contacto y no respondieron', pieza:'Pieza de seguimiento C-Level', canal:['WhatsApp','Teléfono','Email personal'], cta:'Confirmar asistencia o agendar conversación', responsable:['Directorio','DE CRTIC','Socios estratégicos'], estado:'pendiente', es_hito:false, tipo:'contacto_directo', notas:'En este punto debe estar disponible el video de Ogawa para adjuntar.' },
+  { id:'f3-04', fecha_inicio:'2026-09-15', fecha_fin:'2026-09-21', fase:'F3', publico:['CLevel'], objetivo:'Distribuir video de Ogawa como argumento de cierre', accion:'Enviar video de Ogawa (masterclass) a C-Levels que mostraron interés pero no confirmaron', pieza:'Video Ogawa — presentación masterclass', canal:['WhatsApp','Email personal'], cta:'Confirmar asistencia C-Board', responsable:['Directorio','DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'contacto_directo', notas:'Depende de recepción del video (límite solicitado: 31/08).' },
+  { id:'f6-01', fecha_inicio:'2026-09-15', fecha_fin:'2026-09-21', fase:'F6', publico:['Ecosistema'], objetivo:'Prueba social: validación externa para indecisos', accion:'Publicar contenido de autoridad: menciones editoriales, citas de referencia, datos de Ars Electronica', pieza:'Posts RRSS prueba social / autoridad', canal:['Instagram','LinkedIn','WhatsApp CRTIC'], cta:'Comprar entrada — cupos limitados', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'' },
+  { id:'f6-02', fecha_inicio:'2026-09-22', fecha_fin:'2026-09-23', fase:'F6', publico:['Ecosistema'], objetivo:'Mailing de aceleración con urgencia de tiempo y cupos', accion:'Enviar mailing de aceleración: faltan X semanas, cupos limitados, argumento de autoridad', pieza:'Mailing aceleración ecosistema', canal:['Email marketing'], cta:'Comprar entrada — últimas semanas', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'envio_mailing', notas:'' },
+  { id:'f3-05', fecha_inicio:'2026-09-22', fecha_fin:'2026-09-28', fase:'F3', publico:['CLevel'], objetivo:'Urgencia en C-Levels pendientes: últimos cupos C-Board', accion:'Contacto directo urgente a C-Levels no confirmados: últimos cupos + unicidad de la experiencia', pieza:'Mensaje urgencia últimos cupos C-Board', canal:['WhatsApp','Teléfono'], cta:'Confirmación definitiva', responsable:['DE CRTIC','Directorio'], estado:'pendiente', es_hito:true, tipo:'contacto_directo', notas:'El argumento de urgencia debe basarse en cupos reales.' },
+  { id:'f5-04b', fecha_inicio:'2026-09-22', fecha_fin:'2026-09-28', fase:'F5', publico:['Prensa','Ecosistema'], objetivo:'Amplificar segunda entrevista de Ogawa en RRSS', accion:'Amplificar segunda cobertura de Ogawa en redes sociales de CRTIC', pieza:'Reposts cobertura segunda entrevista', canal:['Instagram','LinkedIn'], cta:'Comprar entrada', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'publicacion_rrss', notas:'' },
+  { id:'f6-03', fecha_inicio:'2026-10-01', fecha_fin:'2026-10-02', fase:'F6', publico:['Ecosistema'], objetivo:'Urgencia final: últimos cupos C-Studio disponibles', accion:'Enviar mailing últimos cupos + publicar posts de urgencia en redes', pieza:'Mailing últimos cupos C-Studio + posts urgencia', canal:['Email marketing','Instagram','LinkedIn','WhatsApp'], cta:'Comprar ahora — últimos cupos', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:true, tipo:'envio_mailing', notas:'La urgencia debe basarse en datos reales de cupos.' },
+  { id:'f3-06', fecha_inicio:'2026-09-29', fecha_fin:'2026-10-05', fase:'F3', publico:['CLevel'], objetivo:'Último contacto C-Level antes del evento', accion:'Contacto final a C-Levels pendientes. Llamada directa. Sin mensaje masivo.', pieza:'Llamada directa + mensaje logístico', canal:['Teléfono','WhatsApp'], cta:'Confirmar asistencia urgente', responsable:['DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'contacto_directo', notas:'' },
+  { id:'f7-01', fecha_inicio:'2026-10-04', fecha_fin:'2026-10-07', fase:'F7', publico:['Ecosistema'], objetivo:'Cierre definitivo de venta de entradas C-Studio', accion:'Comunicaciones de cierre por todos los canales: mailing, RRSS, WhatsApp', pieza:'Mailing cierre 48h + posts urgencia + stories', canal:['Email marketing','Instagram','LinkedIn','WhatsApp'], cta:'Comprar — último momento', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:true, tipo:'envio_mailing', notas:'No hay extensión de plazo. Comunicar con claridad la fecha definitiva de cierre.' },
+  { id:'f7-02', fecha_inicio:'2026-10-04', fecha_fin:'2026-10-07', fase:'F7', publico:['CLevel'], objetivo:'Confirmación logística final de asistentes C-Level', accion:'Contacto logístico final con C-Levels: confirmación, instrucciones de acceso', pieza:'Mensaje logístico / invitación formal de confirmación', canal:['Email personal','WhatsApp'], cta:'Confirmar asistencia definitiva', responsable:['DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'logistica', notas:'' },
+  { id:'f8-01', fecha_inicio:'2026-10-08', fecha_fin:'2026-10-08', fase:'F8', publico:['Todos'], objetivo:'Cobertura en vivo gala inaugural. Registro de contenido.', accion:'JUEVES 8 OCT — INAUGURACIÓN C-SESSIONES: gala C-Levels + estreno Inside Valdivia + Ogawa', pieza:'Stories + posts en tiempo real / Registro audiovisual', canal:['Instagram','LinkedIn'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:true, tipo:'evento', notas:'Gala exclusiva para C-Levels. Estreno mundial Inside Valdivia. Ogawa presente.' },
+  { id:'f8-02', fecha_inicio:'2026-10-09', fecha_fin:'2026-10-09', fase:'F8', publico:['Todos'], objetivo:'Cobertura C-Board AM y C-Studio PM', accion:'VIERNES 9 OCT — C-Board AM ($40.000) + C-Studio PM ($20.000) + Alma Digital', pieza:'Stories + posts + registro audiovisual', canal:['Instagram','LinkedIn'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:true, tipo:'evento', notas:'C-Board: masterclass Ogawa Art Thinking. C-Studio: charla Ogawa + Alma Digital.' },
+  { id:'f8-03', fecha_inicio:'2026-10-10', fecha_fin:'2026-10-12', fase:'F8', publico:['Prensa','Todos'], objetivo:'Comunicación post-evento: cierre y proyección', accion:'Nota de prensa post-evento. Agradecimientos. Posts de síntesis y cierre.', pieza:'Nota de prensa post-evento + posts cierre', canal:['Medios','Instagram','LinkedIn'], cta:'—', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'gestion_prensa', notas:'' },
+  { id:'p27-01', fecha_inicio:'2026-08-11', fecha_fin:'2026-08-21', fase:'P27', publico:['Sponsors2027'], objetivo:'Identificar shortlist de potenciales patrocinadores 2027', accion:'Directorio y DE identifican 10–15 empresas con potencial de patrocinio para futura edición', pieza:'Lista priorizada de potenciales sponsors', canal:['Reunión interna'], cta:'—', responsable:['DE CRTIC','Directorio'], estado:'pendiente', es_hito:false, tipo:'reunion', notas:'Criterios: agenda de innovación activa, presupuesto ESG/innovación, relación previa con CRTIC.' },
+  { id:'p27-02', fecha_inicio:'2026-08-17', fecha_fin:'2026-08-17', fase:'P27', publico:['Sponsors2027'], objetivo:'Actualizar deck comercial con nombre C-Sessiones', accion:'Revisar y actualizar deck comercial: reemplazar "Festival Tecnocreativo" por "C-Sessiones", actualizar sede y estructura', pieza:'Deck comercial C-Sessiones actualizado', canal:['Uso en reuniones'], cta:'—', responsable:['Coordinación Marketing'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'URGENTE. El deck actual tiene nombre y sede incorrectos. No usar en reuniones sin actualizar.' },
+  { id:'p27-03', fecha_inicio:'2026-08-18', fecha_fin:'2026-09-30', fase:'P27', publico:['Sponsors2027'], objetivo:'Reuniones de relacionamiento con potenciales sponsors 2027', accion:'Agendar y realizar primeras reuniones bilaterales de relacionamiento', pieza:'Deck comercial actualizado + presentación pipeline 2027', canal:['Reunión presencial / videollamada'], cta:'Definir siguiente paso', responsable:['DE CRTIC','Directorio'], estado:'pendiente', es_hito:false, tipo:'reunion', notas:'No es propuesta comercial formal. Es conversación de relacionamiento y exploración.' },
+  { id:'p27-04', fecha_inicio:'2026-10-10', fecha_fin:'2026-10-31', fase:'P27', publico:['Sponsors2027'], objetivo:'Presentar resultados de C-Sessiones 2026 como argumento para siguiente edición', accion:'Producir y distribuir documento de resultados y aprendizajes de C-Sessiones 2026', pieza:'Documento de resultados C-Sessiones 2026', canal:['Reunión / Email'], cta:'—', responsable:['Coordinación Marketing','DE CRTIC'], estado:'pendiente', es_hito:false, tipo:'produccion_pieza', notas:'Incluir: asistentes por jornada, perfil C-Level, cobertura editorial, impacto RRSS, aprendizajes.' },
+];
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function fmtDate(s) {
+  if (!s) return '';
+  const [,m,d] = s.split('-');
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${parseInt(d)} ${meses[parseInt(m)-1]}`;
+}
+function inRange(a, start, end) { return a.fecha_inicio <= end && a.fecha_fin >= start; }
+
+// ─── MICRO COMPONENTS ─────────────────────────────────────────────────────────
+function Badge({ bg, text, children, sm }) {
+  return <span className={`inline-flex items-center rounded-full font-medium ${sm ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5'} ${bg} ${text}`}>{children}</span>;
+}
+function PubBadge({ pub, sm }) {
+  const c = PUBLICOS[pub] || { label: pub, bg:'bg-gray-100', text:'text-gray-600' };
+  return <Badge bg={c.bg} text={c.text} sm={sm}>{c.label}</Badge>;
+}
+function EstadoBadge({ estado }) {
+  const c = ESTADOS[estado] || ESTADOS.pendiente;
+  return <Badge bg={c.bg} text={c.text}>{c.label}</Badge>;
+}
+function FaseDot({ fase }) {
+  const c = FASES[fase]; if (!c) return null;
+  return <span className="inline-block w-2 h-2 rounded-full flex-shrink-0" style={{backgroundColor:c.dot}} title={c.label} />;
+}
+function EstadoMini({ estado }) {
+  const m = {pendiente:'bg-gray-300',en_produccion:'bg-blue-400',en_aprobacion:'bg-yellow-400',aprobado:'bg-green-400',publicado:'bg-emerald-600',completado:'bg-gray-600'};
+  return <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-0.5 ${m[estado]||'bg-gray-300'}`} title={ESTADOS[estado]?.label||estado} />;
+}
+
+// ─── MODAL ────────────────────────────────────────────────────────────────────
+function Modal({ accion, onClose }) {
+  if (!accion) return null;
+  const f = FASES[accion.fase] || {};
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto scrollbar-thin" onClick={e=>e.stopPropagation()}>
+        <div className="p-5 border-b border-gray-100">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <FaseDot fase={accion.fase} />
+              <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{f.label}</span>
+              {accion.es_hito && <span className="text-xs font-bold text-crtic-red bg-red-50 px-2 py-0.5 rounded-full">⚡ HITO</span>}
+            </div>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+          </div>
+          <h2 className="mt-2 font-bold text-crtic-black text-base leading-snug">{accion.accion}</h2>
+          <p className="mt-1 text-sm text-gray-400">{fmtDate(accion.fecha_inicio)} → {fmtDate(accion.fecha_fin)}</p>
+        </div>
+        <div className="p-5 space-y-4 text-sm">
+          <MRow label="Objetivo" value={accion.objetivo} />
+          {accion.pieza && accion.pieza !== '—' && <MRow label="Pieza" value={accion.pieza} />}
+          <div><p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Público</p><div className="flex flex-wrap gap-1">{accion.publico.map(p=><PubBadge key={p} pub={p}/>)}</div></div>
+          <div><p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Canal</p><div className="flex flex-wrap gap-1">{accion.canal.map(c=><Badge key={c} bg="bg-slate-100" text="text-slate-700">{c}</Badge>)}</div></div>
+          {accion.cta && accion.cta !== '—' && <MRow label="CTA" value={accion.cta} />}
+          <div><p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Responsable</p><div className="flex flex-wrap gap-1">{accion.responsable.map(r=><Badge key={r} bg="bg-gray-100" text="text-gray-700">{r}</Badge>)}</div></div>
+          <div><p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Estado</p><EstadoBadge estado={accion.estado}/></div>
+          {accion.notas && <div className="bg-amber-50 border border-amber-200 rounded-lg p-3"><p className="text-xs font-semibold text-amber-700 mb-1">Nota estratégica</p><p className="text-xs text-amber-800">{accion.notas}</p></div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function MRow({ label, value }) {
+  return <div><p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">{label}</p><p className="text-crtic-gray">{value}</p></div>;
+}
+
+// ─── ACTION CARD ──────────────────────────────────────────────────────────────
+function Card({ accion, onClick }) {
+  return (
+    <div onClick={()=>onClick(accion)} className={`group relative bg-white rounded-xl border cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 ${accion.es_hito?'border-red-300 shadow-sm':'border-gray-200'} p-3`}>
+      {accion.es_hito && <div className="absolute top-0 left-4 right-4 h-0.5 rounded-full bg-crtic-red" />}
+      <div className="flex items-start gap-2">
+        <FaseDot fase={accion.fase} />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-crtic-black leading-snug line-clamp-2">{accion.accion}</p>
+          <p className="text-xs text-gray-400 mt-0.5">{fmtDate(accion.fecha_inicio)} → {fmtDate(accion.fecha_fin)}</p>
+          <div className="flex flex-wrap gap-1 mt-1.5">
+            {accion.publico.map(p=><PubBadge key={p} pub={p} sm/>)}
+            {accion.es_hito && <span className="text-[10px] font-bold text-crtic-red bg-red-50 px-1.5 py-0.5 rounded-full">HITO</span>}
+          </div>
+        </div>
+        <EstadoMini estado={accion.estado}/>
+      </div>
+    </div>
+  );
+}
+
+// ─── VISTA TIMELINE ───────────────────────────────────────────────────────────
+function TimelineView({ acciones, onSelect }) {
+  return (
+    <div className="space-y-6">
+      {SEMANAS.map(sem => {
+        const items = acciones.filter(a => inRange(a, sem.start, sem.end));
+        const fId = items.find(a=>a.fase!=='P27')?.fase || (items[0]?.fase) || 'F1';
+        const fc = FASES[fId] || {};
+        return (
+          <div key={sem.id}>
+            <div className="flex items-center gap-3 mb-3">
+              <div className={`rounded-full px-3 py-1 text-xs font-bold text-white ${fc.tw||'bg-gray-400'}`}>{sem.label}</div>
+              <span className="text-sm font-semibold text-gray-500">{sem.dates}</span>
+              <div className="flex-1 h-px bg-gray-200"/>
+              <span className="text-xs text-gray-400">{items.length} acción{items.length!==1?'es':''}</span>
+            </div>
+            {items.length===0
+              ? <p className="text-xs text-gray-300 pl-4 italic">Sin acciones en este período</p>
+              : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pl-2">{items.map(a=><Card key={a.id} accion={a} onClick={onSelect}/>)}</div>
+            }
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── VISTA CALENDARIO ─────────────────────────────────────────────────────────
+function CalendarView({ acciones, onSelect }) {
+  const [mes, setMes] = useState(7);
+  const año = 2026; const mesReal = mes + 1;
+  const diasEnMes = new Date(año, mesReal, 0).getDate();
+  const primerDia = new Date(año, mesReal-1, 1).getDay();
+  const offset = primerDia===0 ? 6 : primerDia-1;
+  const dias = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  const meses = ['agosto 2026','septiembre 2026','octubre 2026'];
+
+  function accionesDelDia(d) {
+    const f = `${año}-${String(mesReal).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    return acciones.filter(a => a.fecha_inicio<=f && a.fecha_fin>=f);
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2 mb-6">
+        {meses.map((m,i)=>(
+          <button key={i} onClick={()=>setMes(i+7)} className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${mes===i+7?'bg-crtic-black text-white':'bg-white text-gray-500 border border-gray-200 hover:border-gray-400'}`}>{m}</button>
+        ))}
+      </div>
+      <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+        <div className="grid grid-cols-7 border-b border-gray-100">
+          {dias.map(d=><div key={d} className="p-2 text-center text-xs font-semibold text-gray-400 uppercase tracking-wide">{d}</div>)}
+        </div>
+        <div className="grid grid-cols-7">
+          {Array(offset).fill(null).map((_,i)=><div key={`o${i}`} className="min-h-[80px] p-1 border-r border-b border-gray-50 bg-gray-50/30"/>)}
+          {Array(diasEnMes).fill(null).map((_,i)=>{
+            const dia = i+1;
+            const items = accionesDelDia(dia);
+            const hitos = items.filter(a=>a.es_hito);
+            const esEvento = mesReal===10 && (dia===8||dia===9);
+            return (
+              <div key={dia} className={`min-h-[80px] p-1.5 border-r border-b border-gray-100 ${items.length>0?'bg-white hover:bg-gray-50':'bg-gray-50/20'} ${esEvento?'ring-2 ring-inset ring-crtic-red':''}`}>
+                <div className="flex items-start justify-between mb-1">
+                  <span className={`text-xs font-bold ${esEvento?'text-crtic-red':items.length>0?'text-crtic-black':'text-gray-300'}`}>{dia}</span>
+                  {hitos.length>0 && <span className="text-[8px] text-crtic-red font-black">⚡</span>}
+                </div>
+                <div className="space-y-0.5">
+                  {items.slice(0,3).map(a=>{
+                    const fc = FASES[a.fase];
+                    return <div key={a.id} onClick={()=>onSelect(a)} className="rounded text-[9px] px-1 py-0.5 font-medium cursor-pointer truncate text-white" style={{backgroundColor:fc?.dot||'#666'}} title={a.accion}>{a.pieza&&a.pieza!=='—'?a.pieza:a.accion}</div>;
+                  })}
+                  {items.length>3 && <div className="text-[9px] text-gray-400 pl-1">+{items.length-3} más</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        {Object.entries(FASES).map(([id,f])=>(
+          <div key={id} className="flex items-center gap-1.5 text-xs text-gray-500">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{backgroundColor:f.dot}}/>
+            {id}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── VISTA KANBAN ─────────────────────────────────────────────────────────────
+function KanbanView({ acciones, onSelect }) {
+  const [overrides, setOverrides] = useState({});
+  const getE = a => overrides[a.id] || a.estado;
+  const cols = Object.entries(ESTADOS).map(([id,cfg])=>({id, ...cfg, items: acciones.filter(a=>getE(a)===id)}));
+
+  return (
+    <div className="overflow-x-auto pb-4">
+      <div className="flex gap-3 min-w-max">
+        {cols.map(col=>(
+          <div key={col.id} className="w-64 flex-shrink-0">
+            <div className={`rounded-xl p-2 mb-2 flex items-center gap-2 ${col.bg}`}>
+              <span className={`text-xs font-bold ${col.text}`}>{col.label}</span>
+              <span className={`text-xs ml-auto ${col.text} opacity-70`}>{col.items.length}</span>
+            </div>
+            <div className="space-y-2">
+              {col.items.map(a=>(
+                <div key={a.id} onClick={()=>onSelect(a)} className="bg-white rounded-xl border border-gray-200 p-2.5 cursor-pointer hover:shadow-sm hover:border-gray-300 transition-all">
+                  <div className="flex items-start gap-1.5"><FaseDot fase={a.fase}/><p className="text-xs font-medium text-crtic-black line-clamp-2 flex-1">{a.accion}</p></div>
+                  <div className="flex flex-wrap gap-1 mt-1.5">{a.publico.map(p=><PubBadge key={p} pub={p} sm/>)}</div>
+                  <p className="text-[10px] text-gray-400 mt-1">{fmtDate(a.fecha_inicio)}</p>
+                  <div className="flex gap-1 mt-2 flex-wrap">
+                    {Object.entries(ESTADOS).map(([eid,ec])=>(
+                      <button key={eid} onClick={e=>{e.stopPropagation();setOverrides(p=>({...p,[a.id]:eid}));}} title={ec.label}
+                        className={`w-4 h-4 rounded-full border-2 transition-all text-[8px] ${getE(a)===eid?'border-crtic-red scale-110':'border-gray-200 hover:border-gray-400'} ${ec.bg}`}/>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {col.items.length===0 && <div className="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center"><p className="text-xs text-gray-300">Vacío</p></div>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-gray-400 italic">Los círculos en cada tarjeta cambian el estado (cambios locales mientras navegas).</p>
+    </div>
+  );
+}
+
+// ─── VISTA INVENTARIO ─────────────────────────────────────────────────────────
+function InventarioView({ acciones, onSelect }) {
+  const piezas = acciones.filter(a => a.pieza && a.pieza !== '—');
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm border-separate border-spacing-y-0.5">
+        <thead>
+          <tr className="bg-crtic-black text-white">
+            {['Pieza','Público','Fase','Canal','Fecha límite','Responsable','Estado'].map(h=>(
+              <th key={h} className="text-left text-xs font-semibold px-3 py-2.5 whitespace-nowrap first:rounded-l-xl last:rounded-r-xl">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {piezas.map((a,i)=>(
+            <tr key={a.id} onClick={()=>onSelect(a)} className={`cursor-pointer hover:bg-red-50 transition-colors ${i%2===0?'bg-white':'bg-gray-50/50'}`}>
+              <td className="px-3 py-2.5"><div className="flex items-start gap-1">{a.es_hito&&<span className="text-crtic-red text-xs flex-shrink-0">⚡</span>}<span className="font-medium text-crtic-black text-xs leading-snug">{a.pieza}</span></div></td>
+              <td className="px-3 py-2.5"><div className="flex flex-wrap gap-0.5">{a.publico.map(p=><PubBadge key={p} pub={p} sm/>)}</div></td>
+              <td className="px-3 py-2.5"><div className="flex items-center gap-1"><FaseDot fase={a.fase}/><span className="text-xs text-gray-500">{a.fase}</span></div></td>
+              <td className="px-3 py-2.5"><span className="text-xs text-gray-500">{a.canal.slice(0,2).join(', ')}{a.canal.length>2?'…':''}</span></td>
+              <td className="px-3 py-2.5 whitespace-nowrap"><span className="text-xs font-semibold text-crtic-black">{fmtDate(a.fecha_fin)}</span></td>
+              <td className="px-3 py-2.5"><span className="text-xs text-gray-500">{a.responsable.join(', ')}</span></td>
+              <td className="px-3 py-2.5"><EstadoBadge estado={a.estado}/></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ─── FILTROS ──────────────────────────────────────────────────────────────────
+const FILTROS0 = { fases:[], publicos:[], estados:[], soloHitos:false, busqueda:'' };
+
+function Sidebar({ filtros, onChange }) {
+  function toggle(campo, valor) {
+    const a = filtros[campo];
+    onChange({...filtros, [campo]: a.includes(valor) ? a.filter(v=>v!==valor) : [...a,valor]});
+  }
+  return (
+    <aside className="w-52 flex-shrink-0">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto scrollbar-thin space-y-5">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={filtros.soloHitos} onChange={e=>onChange({...filtros,soloHitos:e.target.checked})} className="rounded text-crtic-red focus:ring-crtic-red"/>
+          <span className="text-sm font-semibold text-crtic-black">Solo hitos ⚡</span>
+        </label>
+        <FGroup label="Fase" items={Object.entries(FASES).map(([id,v])=>({id,...v}))} campo="fases" filtros={filtros} toggle={toggle}
+          render={f=><><span className="w-2 h-2 rounded-full flex-shrink-0" style={{backgroundColor:f.dot}}/><span className="text-xs">{f.id}</span></>}/>
+        <FGroup label="Público" items={Object.entries(PUBLICOS).map(([id,v])=>({id,...v}))} campo="publicos" filtros={filtros} toggle={toggle}
+          render={p=><><span className="w-2 h-2 rounded-full flex-shrink-0" style={{backgroundColor:p.dot}}/><span className="text-xs">{p.label}</span></>}/>
+        <FGroup label="Estado" items={Object.entries(ESTADOS).map(([id,v])=>({id,...v}))} campo="estados" filtros={filtros} toggle={toggle}
+          render={e=><span className="text-xs">{e.label}</span>}/>
+        <button onClick={()=>onChange(FILTROS0)} className="w-full text-xs text-gray-400 hover:text-crtic-red transition-colors py-1 text-left">Limpiar filtros</button>
+      </div>
+    </aside>
+  );
+}
+function FGroup({ label, items, campo, filtros, toggle, render }) {
+  return (
+    <div>
+      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">{label}</p>
+      <div className="space-y-1">
+        {items.map(item=>(
+          <label key={item.id} className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={(filtros[campo]||[]).includes(item.id)} onChange={()=>toggle(campo,item.id)} className="rounded border-gray-200 text-crtic-red focus:ring-crtic-red focus:ring-1"/>
+            <div className="flex items-center gap-1">{render(item)}</div>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── STATS ────────────────────────────────────────────────────────────────────
+function Stats({ acc }) {
+  const hitos = acc.filter(a=>a.es_hito).length;
+  const pend = acc.filter(a=>a.estado==='pendiente').length;
+  const dias = Math.max(0, Math.ceil((new Date('2026-10-08')-new Date())/86400000));
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      {[['Acciones totales',acc.length,'text-crtic-black'],['Hitos clave',hitos,'text-crtic-red'],['Pendientes',pend,'text-amber-600'],['Días para el evento',dias,'text-blue-700']].map(([l,v,c])=>(
+        <div key={l} className="bg-white rounded-xl border border-gray-100 p-4">
+          <p className={`text-2xl font-black ${c}`}>{v}</p>
+          <p className="text-xs text-gray-400 mt-0.5">{l}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+function App() {
+  const [vista, setVista] = useState('timeline');
+  const [filtros, setFiltros] = useState(FILTROS0);
+  const [selected, setSelected] = useState(null);
+  const [sidebar, setSidebar] = useState(true);
+
+  const filtradas = useMemo(()=>{
+    let items = [...ACCIONES];
+    if (filtros.soloHitos)       items = items.filter(a=>a.es_hito);
+    if (filtros.fases.length)    items = items.filter(a=>filtros.fases.includes(a.fase));
+    if (filtros.publicos.length) items = items.filter(a=>a.publico.some(p=>filtros.publicos.includes(p)));
+    if (filtros.estados.length)  items = items.filter(a=>filtros.estados.includes(a.estado));
+    if (filtros.busqueda) { const q=filtros.busqueda.toLowerCase(); items=items.filter(a=>a.accion.toLowerCase().includes(q)||a.pieza.toLowerCase().includes(q)); }
+    return items;
+  },[filtros]);
+
+  const vistas = [
+    {id:'timeline',label:'↕ Línea de tiempo'},
+    {id:'calendar',label:'📅 Calendario'},
+    {id:'kanban',  label:'⬜ Kanban'},
+    {id:'inventario',label:'📋 Inventario'},
+  ];
+
+  return (
+    <div className="min-h-screen bg-crtic-light">
+      {/* Header */}
+      <header className="bg-crtic-black text-white sticky top-0 z-40 shadow-lg">
+        <div className="max-w-screen-2xl mx-auto px-4 py-3 flex items-center gap-3 flex-wrap">
+          <div className="flex-shrink-0">
+            <div className="flex items-baseline gap-2">
+              <span className="text-xs font-bold text-crtic-red tracking-[0.2em] uppercase">CRTIC</span>
+              <span className="font-black text-lg tracking-tight">C-Sessiones</span>
+            </div>
+            <p className="text-gray-400 text-[10px] -mt-0.5 hidden sm:block">Cronograma estratégico · 8–9 oct 2026</p>
+          </div>
+          <div className="flex-1"/>
+          <input type="search" placeholder="Buscar…" value={filtros.busqueda} onChange={e=>setFiltros(f=>({...f,busqueda:e.target.value}))}
+            className="hidden sm:block bg-white/10 border border-white/20 rounded-full px-3 py-1.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-crtic-red w-40"/>
+          <div className="flex bg-white/10 rounded-full p-0.5 gap-0.5 flex-wrap">
+            {vistas.map(v=>(
+              <button key={v.id} onClick={()=>setVista(v.id)} className={`px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${vista===v.id?'bg-crtic-red text-white shadow':'text-gray-300 hover:text-white'}`}>{v.label}</button>
+            ))}
+          </div>
+          <button onClick={()=>setSidebar(o=>!o)} className={`p-2 rounded-full transition-colors ${sidebar?'bg-white/20':'hover:bg-white/10'}`}>
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M6 12h12M9 20h6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-screen-2xl mx-auto px-4 py-6 flex gap-6">
+        {sidebar && (
+          <div className="hidden lg:block">
+            <Sidebar filtros={filtros} onChange={setFiltros}/>
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <Stats acc={filtradas}/>
+          {vista==='timeline'    && <TimelineView   acciones={filtradas} onSelect={setSelected}/>}
+          {vista==='calendar'    && <CalendarView   acciones={filtradas} onSelect={setSelected}/>}
+          {vista==='kanban'      && <KanbanView     acciones={filtradas} onSelect={setSelected}/>}
+          {vista==='inventario'  && <InventarioView acciones={filtradas} onSelect={setSelected}/>}
+        </div>
+      </div>
+      {selected && <Modal accion={selected} onClose={()=>setSelected(null)}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
 </html>
